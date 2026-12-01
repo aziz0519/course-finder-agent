@@ -14,14 +14,20 @@ Fall 2026 counts toward prerequisites for courses in the following term.
 
 
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:36dd9b98852fe94e7d0632f3449528219cd9e6ebe23626d00956cae8c8294c05 -->
+
 The current MVP uses a lightweight **Gradio UI** and a modular Python
 backend with deterministic regex-based intent routing to specialist
-functions. **LangGraph** orchestration and **Amazon Bedrock** model
-inference are target architecture components; neither is currently
-implemented or declared as a dependency. PostgreSQL/pgvector for structured
-and retrieval data and S3 for source documents and visual assets are also
-target components. Agents are logical responsibility boundaries; they do
-not need to be independently deployed services in the MVP.
+functions. The AWS target described in
+[ARCHITECTURE.md](./ARCHITECTURE.md) uses a **Bedrock supervisor on
+AgentCore** and **Amazon Bedrock** model inference. Both are planned.
+PostgreSQL/pgvector for structured and retrieval data and S3 for source
+documents and visual assets are also target components. Agents are
+logical responsibility boundaries in the MVP.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 
 
@@ -33,18 +39,24 @@ academic records.
 ## 2. Target components and agent boundaries
 
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:d75b172c571359ced55d895a8ac18d8afa72a6d73ce220e0febe124b34a4dd16 -->
+
 | Component | Responsibility | Boundary |
 | --- | --- | --- |
 | Gradio UI | Collect user messages and display answers, citations, and recommendations | Presentation only; not an authorization boundary |
 | Application API | Validate requests, establish trusted identity context, invoke workflows, return responses | Enforces access before sensitive data reaches an agent |
 | Authentication / RBAC guard | Authenticate the user and authorize role and record-level scope | Deterministic; never delegated to an LLM |
-| LangGraph Supervisor | Classify intent, route to a specialist, coordinate results | Does not independently invent academic rules |
+| Bedrock supervisor on AgentCore | Classify authorized requests, delegate to specialized Bedrock agents, and coordinate results | Uses typed tools that enforce permissions; does not determine academic eligibility |
 | Student Context service/agent | Retrieve the authorized student's programme, completions, enrolments, and adviser relationship | Returns only data permitted by the authorization context |
 | Course Tutor agent | Answer questions grounded in course readings | Must use retrieved evidence and citations; must disclose insufficient evidence |
 | Academic Planning agent | Explain degree progress and propose next-term course combinations | Uses deterministic domain services for eligibility and unit calculations |
 | Academic Rules Engine | Evaluate prerequisites, terms offered, degree requirements, and unit limits | Authoritative for calculations; no LLM-based eligibility decisions |
 | Retrieval service | Search extracted reading chunks and associated visual evidence | Returns source metadata and evidence references |
 | Conversation state store | Preserve history, preferences, and source references between turns | Context only; not an authoritative academic record |
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 
 ### Boundary principles
@@ -62,6 +74,10 @@ academic records.
     rather than guessing.
 
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:f71410334644cf65eec51d39e6d37091f4ce428967c1fce10552d2a8b1f9e734 -->
+
 ## 3. Target runtime system overview
 
 
@@ -72,8 +88,9 @@ flowchart TD
     UI --> API[Application API]
     API --> AUTH[Authentication and RBAC]
     AUTH -->|Denied| DENY[401 / 403]
-    AUTH -->|Authorized context| STATE[(Conversation state)]
-    STATE --> SUP[LangGraph Supervisor]
+    AUTH -->|Authorized context| TURN[FastAPI conversation handler]
+    TURN <-->|Load and save conversation state| STATE[(Conversation state)]
+    TURN -->|Invoke with authorized context| SUP[Bedrock supervisor on AgentCore]
 
     SUP -->|Course question| TUTOR[Course Tutor]
     SUP -->|Planning question| PLAN[Academic Planning]
@@ -92,15 +109,17 @@ flowchart TD
 
     TUTOR --> SUP
     PLAN --> SUP
-    SUP --> STATE
-    SUP --> API
+    SUP --> TURN
+    TURN --> API
     API --> UI
 ```
 
-For the MVP, the API, Supervisor, agents, retrieval code, and rules
-engine can run in one application container. Run ingestion separately
-because PDF processing can be resource-intensive and should not block
-interactive requests.
+The AWS target runs the supervisor on AgentCore. In the MVP, the API,
+regex routing, specialist functions, retrieval code, and rules engine
+can run in one application container. Run ingestion separately so PDF
+processing does not block interactive requests.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## 4. First message to response
 
@@ -180,6 +199,10 @@ Example:
     familiar fact from general knowledge is not sufficient to pass this
     evidence-grounded test.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:fb8e7f97c9e41a3f7f87b3a6032edb843781805efac29cd61f561e42c632d916 -->
+
 ### Tutoring sequence diagram
 
 ``` mermaid
@@ -190,7 +213,7 @@ sequenceDiagram
     participant API as Application API
     participant RBAC as Auth / RBAC
     participant State as Conversation State
-    participant Sup as LangGraph Supervisor
+    participant Sup as Bedrock supervisor on AgentCore
     participant Ctx as Student Context
     participant Tutor as Course Tutor
     participant RAG as Retrieval Service
@@ -222,11 +245,13 @@ sequenceDiagram
     LLM-->>Tutor: Answer draft
     Tutor->>Tutor: Verify evidence and citations
     Tutor-->>Sup: Answer + citations + limitations
-    Sup->>State: Persist turn and references
     Sup-->>API: Final response
+    API->>State: Persist turn and references
     API-->>UI: Answer and citations
     UI-->>Student: Display response
 ```
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## 6. Academic planning workflow
 
@@ -277,6 +302,10 @@ deterministic rules engine. It explains what changed and which courses
 were deferred. The 8-unit cap is a temporary planning preference, not a
 change to the official student record or institutional 16-unit maximum.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:ece4c8d0d205d57c2ddceb350a42e87589a3b4b28f34250c70b001e41215b390 -->
+
 ### Academic planning sequence diagram
 
 ``` mermaid
@@ -287,7 +316,7 @@ sequenceDiagram
     participant API as Application API
     participant RBAC as Auth / RBAC
     participant State as Conversation State
-    participant Sup as Supervisor
+    participant Sup as Bedrock supervisor on AgentCore
     participant Planner as Academic Planner
     participant Ctx as Student Context
     participant DB as PostgreSQL
@@ -313,8 +342,8 @@ sequenceDiagram
     Planner->>LLM: Explain plan and rationale
     LLM-->>Planner: Explanation
     Planner-->>Sup: Recommendations and rule evidence
-    Sup->>State: Save plan and cap 12
     Sup-->>API: Recommendation
+    API->>State: Save plan and cap 12
     API-->>UI: Plan and rationale
     UI-->>Student: Display plan
 
@@ -331,11 +360,13 @@ sequenceDiagram
     Planner->>LLM: Explain changes and deferred courses
     LLM-->>Planner: Updated explanation
     Planner-->>Sup: Revised plan
-    Sup->>State: Save updated cap 8
     Sup-->>API: Revised recommendation
+    API->>State: Save updated cap 8
     API-->>UI: Updated plan
     UI-->>Student: Display revised plan
 ```
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## 7. Response contract and evidence
 
@@ -417,12 +448,19 @@ facilitate construction or optimisation of a weapon.
 
 
 
-**MVP** - Gradio UI and one modular Python backend with deterministic
-regex-based intent routing and logically specialised agents. - LangGraph
-Supervisor and Bedrock model inference remain target components; neither
-is currently implemented or declared as a dependency. - PostgreSQL with pgvector. - S3 for original PDFs and
-processed visual assets. - Basic authentication and RBAC. - Separate
-ingestion worker where practical. - AWS CDK v2 provisioning.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:e7aebc4d620a8f90ce2b7e6351eca457b806fca24f76128f5aa99a71ec09422c -->
+
+**MVP:** Gradio UI and one modular Python backend with deterministic
+regex-based intent routing, specialist functions, and application authentication
+and RBAC.
+
+**AWS target:** FastAPI authenticates and authorizes requests before invoking
+the Bedrock supervisor on AgentCore, which routes them to specialized Bedrock
+agents. Bedrock model inference, PostgreSQL with pgvector, and S3 for original
+PDFs and processed visual assets remain target components. The deployment uses
+AWS CDK v2 provisioning and a separate ingestion worker where practical.
 
 
 
@@ -433,8 +471,9 @@ handling, and reprocessing. - Improve retrieval with metadata filters,
 hybrid search, reranking, and evaluation. - Introduce governed
 MCP-compatible tools when multiple systems need standardised tool
 access. - Add multi-AZ resilience, tested backups/restore, DR
-objectives, observability, and cost controls. - Evaluate managed agent
-runtime options if operational needs justify them.
+objectives, observability, and cost controls.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## 11. Acceptance tests
 

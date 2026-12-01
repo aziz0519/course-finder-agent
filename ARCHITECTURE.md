@@ -1,17 +1,15 @@
 # Course Finder Agent HLD in AWS
 
 ## High-Level Design
-![CourseFinderHLD](./CourseFinderAgent-HLD.png)
-
-
+![CourseFinderHLD](./AWS_CourseFinderAgent.png)
 
 
 1. Application is deployed to AWS as an **ECR** image with GitHub actions orchestrating the CI/CD workflows. 
 2. The Application Load Balancer routes the uses requests to the main app with Gradio as the MVP frontend UI and FastAPI as the backend. Next.js is a planned replacement frontend
 
 3. The full-stack application will run on **Amazon ECS** on **Fargate**. This is based on the assumption that the institution uses a hybrid infrastructure which allow portability to native Kubernetes in on-prem environment. </br> </n>
-    3a. The current FastAPI backend uses deterministic regex-based intent routing. In the target architecture, it routes user queries to a LangGraph supervisor agent running on **Amazon ECS**. The supervisor agent acts as the orchestrator that analyses the user queries and determines the appropriate specialized agent to handle the request.
-4. In the target architecture, the LangGraph supervisor agent analyses the user query to determine intent and routes it to the appropriate specialized sub-agent based on the request type. Each specialised agent uses a **DynamoDB** based checkpoint saver implementation for LangGraph to maintain conversational context. Only the `Course Tutor Agent` retrieves course material from the Knowledge bases; the `Academic Planning Agent` uses structured academic records for planning.</br>
+    3a. The current FastAPI backend uses deterministic regex-based intent routing. In the target architecture, it routes user queries to a **Bedrock** supervisor agent running on **AgentCore**. The supervisor agent acts as the orchestrator that analyses the user queries and determines the appropriate specialized agent to handle the request.
+4. In the target architecture, the **Bedrock** supervisor agent analyses the user query to determine intent and routes it to the appropriate specialized **Bedrock** sub-agents based on the request type.  Only the `Course Tutor Agent` retrieves course material from the Knowledge bases; the `Academic Planning Agent` uses structured academic records for planning.</br>
 
     4a. The `Academic Planning Agent` handles the queries for student to determine which courses to take based on their enrolment status, degree requirement and course catalog. </br> 
     4b. The `Course Tutor Agent` allows student to understand the learnings from the course materials provided. Bedrock generates an explaination grounded in retrieved material.</br>
@@ -60,6 +58,7 @@ Editable diagram sources: [architecture-overview.html](./docs/diagrams/architect
 * **IAM** - role-based access controls and permission policies
 
 ## Miscellaneous
+- **AWS CloudFront** - serves as content delivery network for the frontend layer within the public subnet
 - **AWS Amplify** - serves as the entry point for all interactions and validates the request and routes to **AWS Lambda** resolver function for processing
 - **DynamoDB** to store sessions data and user interaction history as key-value pairs 
 - Another **AWS Lambda** triggers manual uploads from Administrators to S3 bucket and updates Bedrock knowledge bases
