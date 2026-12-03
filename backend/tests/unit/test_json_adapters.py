@@ -348,7 +348,7 @@ def test_absolute_material_path_is_rejected(tmp_path: Path) -> None:
     source = catalogue_source()
     source["courses"][0]["materials"] = [{"title": "Absolute", "file": "/etc/passwd"}]
 
-    with pytest.raises(DatasetError, match="escapes the dataset root"):
+    with pytest.raises(DatasetError, match="inside the dataset"):
         adapt_catalogue_from(source, tmp_path)
 
 
