@@ -274,4 +274,5 @@ def test_table_chunks_repeat_source_header(corpus: ReadingRepository) -> None:
 @pytest.mark.corpus
 def test_parsed_json_round_trip(corpus: ReadingRepository) -> None:
     reading, root = corpus.active_candidates("ENGL 120", frozenset({"engl120-the-raven"}))[0]
-    assert ParsedReading.model_validate_json((root / "parsed.json").read_text(encoding="utf-8")) == reading
+    parsed_json = (root / "parsed.json").read_text(encoding="utf-8")
+    assert ParsedReading.model_validate_json(parsed_json) == reading
