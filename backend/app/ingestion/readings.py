@@ -77,7 +77,7 @@ def ingest_reading(
                     raise
         if directory.exists():
             # Recover an artefact-complete job interrupted before its registry commit.
-            previous = ParsedReading.model_validate_json((directory / "parsed.json").read_text())
+            previous = ParsedReading.model_validate_json((directory / "parsed.json").read_text(encoding="utf-8"))
             if (
                 previous.ingestion_version != ingestion_version
                 or previous.source_checksum != checksum

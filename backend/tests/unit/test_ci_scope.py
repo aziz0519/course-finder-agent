@@ -32,5 +32,5 @@ def test_build_action_publishing_scope(tmp_path: Path, inputs: str, allowed: boo
         "      - uses: docker/build-push-action@v6\n"
         f"        with:\n          {inputs}\n"
     )
-    result = subprocess.run(["bash", str(SCRIPT)], cwd=tmp_path, capture_output=True)
+    result = subprocess.run(["cmd", "/c", "bash", str(SCRIPT)], cwd=tmp_path, capture_output=True)
     assert result.returncode == (0 if allowed else 1)
